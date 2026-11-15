@@ -1,3 +1,4 @@
+import {GOALS} from './goals.js';
 import {W,H,type State} from './simulation.js';
 const orange='#ef9650',red='#dc555b';
 export function render(ctx:CanvasRenderingContext2D,s:State,selected:number){
@@ -12,7 +13,14 @@ export function render(ctx:CanvasRenderingContext2D,s:State,selected:number){
  function circle(x:number,y:number,r:number,color:string){c.strokeStyle=color;c.lineWidth=1.5;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();}
  for(const y of [160,560])for(const x of [100,300]){circle(x,y,45,'#ce646b88');c.fillStyle='#ce646b';c.beginPath();c.arc(x,y,3,0,7);c.fill();}circle(200,360,52,'#6d9aba');
  c.save();c.translate(200,360);c.rotate(-Math.PI/2);c.textAlign='center';c.fillStyle='#30536520';c.font='900 24px system-ui';c.fillText('NORTHWEST',0,-7);c.font='600 9px system-ui';c.fillText('B U B B L E   H O C K E Y',0,12);c.restore();
- for(const y of [55,665]){c.fillStyle='#82bcc83d';c.beginPath();c.arc(200,y,43,0,Math.PI*2);c.fill();c.strokeStyle='#d05560';c.stroke();c.fillStyle='#ccd4cf';c.fillRect(157,y===55?27:665,86,28);c.strokeStyle='#7b8c8a';c.lineWidth=.7;for(let x=160;x<243;x+=7){c.beginPath();c.moveTo(x,y===55?27:665);c.lineTo(x,y===55?55:693);c.stroke();}c.strokeStyle='#d4535d';c.lineWidth=4;c.strokeRect(157,y===55?27:665,86,28);}
+ for(const g of GOALS){const y=g.line;const top=Math.min(y,g.back),depth=Math.abs(y-g.back);
+ c.fillStyle='#82bcc83d';c.beginPath();c.arc(200,y,43,0,Math.PI*2);c.fill();c.strokeStyle='#d05560';c.stroke();
+ c.fillStyle='#ccd4cf99';c.fillRect(g.left,top,g.right-g.left,depth);c.strokeStyle='#7b8c8a';c.lineWidth=.7;
+ for(let x=g.left+3;x<g.right;x+=7){c.beginPath();c.moveTo(x,top);c.lineTo(x,top+depth);c.stroke();}
+ for(let ny=top+4;ny<top+depth;ny+=7){c.beginPath();c.moveTo(g.left,ny);c.lineTo(g.right,ny);c.stroke();}
+ c.strokeStyle='#9caba8';c.lineWidth=3;c.beginPath();c.moveTo(g.left,y);c.lineTo(g.left,g.back);c.lineTo(g.right,g.back);c.lineTo(g.right,y);c.stroke();
+ c.fillStyle='#d4535d';for(const x of [g.left,g.right]){c.beginPath();c.arc(x,y,2,0,Math.PI*2);c.fill();}
+ }
  s.players.forEach(p=>{c.strokeStyle='#31515d22';c.lineWidth=3;c.beginPath();p.goalie?(c.moveTo(p.min,p.y),c.lineTo(p.max,p.y)):(c.moveTo(p.x,p.min),c.lineTo(p.x,p.max));c.stroke();});c.restore();
  s.players.forEach(p=>{
  if(p.team===0&&p.slot===selected){c.strokeStyle=orange;c.lineWidth=2;c.setLineDash([4,4]);c.beginPath();c.arc(p.x,p.y,23,0,7);c.stroke();c.setLineDash([]);}

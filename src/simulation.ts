@@ -1,3 +1,4 @@
+import {GOALS,collideGoals,trackGoalEntry} from './goals.js';
 /** Portable simulation: no DOM, wall clock, randomness, rendering, or network I/O. */
 export const DT=1/120, W=400, H=720, PUCK_RADIUS=6;
 // Tabletop sliding friction: rink units / second²; stops rather than coasting forever.
@@ -8,18 +9,18 @@ export type Team=0|1;
 export type Difficulty='novice'|'hard';
 export interface Command {seq:number;tick:number;team:Team;player:number;axis:number;spin:number;target?:number;bump?:boolean;assisted?:boolean}
 export interface Skater {team:Team;slot:number;x:number;y:number;angle:number;min:number;max:number;goalie:boolean}
-export interface State {difficulty:Difficulty;botSelected:number|null;botCommitTicks:number;goaliePuckHistory:number[];bumpCooldown:number;bumpCount:number;tick:number;remaining:number;phase:'ready'|'playing'|'goal'|'finished';wait:number;score:[number,number];lastGoal:Team|null;puck:{x:number;y:number;vx:number;vy:number};players:Skater[]}
+export interface State {goalEntry:[boolean,boolean];difficulty:Difficulty;botSelected:number|null;botCommitTicks:number;goaliePuckHistory:number[];bumpCooldown:number;bumpCount:number;tick:number;remaining:number;phase:'ready'|'playing'|'goal'|'finished';wait:number;score:[number,number];lastGoal:Team|null;puck:{x:number;y:number;vx:number;vy:number};players:Skater[]}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
 export function createState(difficulty:Difficulty='hard'):State {
  const players:Skater[]=[];
  const slots=[[48,220,40,350],[352,220,40,350],[200,255,150,350],[120,480,390,680],[280,480,390,680],[200,650,155,245]];
  for(const team of [0,1] as Team[]) slots.forEach(([x,y,min,max],slot)=>players.push({team,slot,x:team?W-x:x,y:team?H-y:y,angle:team?Math.PI:0,min:team&&slot!==5?H-max:min,max:team&&slot!==5?H-min:max,goalie:slot===5}));
- return {difficulty,botSelected:null,botCommitTicks:0,goaliePuckHistory:Array(GOALIE_REACTION_TICKS).fill(200),bumpCooldown:0,bumpCount:0,tick:0,remaining:180,phase:'ready',wait:0,score:[0,0],lastGoal:null,puck:{x:200,y:360,vx:0,vy:0},players};
+ return {goalEntry:[false,false],difficulty,botSelected:null,botCommitTicks:0,goaliePuckHistory:Array(GOALIE_REACTION_TICKS).fill(200),bumpCooldown:0,bumpCount:0,tick:0,remaining:180,phase:'ready',wait:0,score:[0,0],lastGoal:null,puck:{x:200,y:360,vx:0,vy:0},players};
 }
-export function serve(s:State){s.goaliePuckHistory=Array(GOALIE_REACTION_TICKS).fill(200);s.puck={x:200,y:360,vx:55,vy:s.lastGoal===0?140:-140};s.phase='playing';}
+export function serve(s:State){s.goalEntry=[false,false];s.goaliePuckHistory=Array(GOALIE_REACTION_TICKS).fill(200);s.puck={x:200,y:360,vx:55,vy:s.lastGoal===0?140:-140};s.phase='playing';}
 export function goalCrossing(x0:number,y0:number,x1:number,y1:number):Team|null {
- for(const team of [0,1] as Team[]){const y=team===0?49:671;
- if(team===0?y0>y&&y1<=y:y0<y&&y1>=y){const x=x0+(x1-x0)*(y-y0)/(y1-y0);if(Math.abs(x-200)<=37)return team;}}
+ for(const team of [0,1] as Team[]){const g=GOALS[team],y=g.line+(team===0?-PUCK_RADIUS:PUCK_RADIUS);
+ if(team===0?y0>y&&y1<=y:y0<y&&y1>=y){const x=x0+(x1-x0)*(y-y0)/(y1-y0);if(x>=g.left+8&&x<=g.right-8)return team;}}
  return null;
 }
 function boards(p:State['puck']){
@@ -62,7 +63,10 @@ export function step(s:State,commands:Command[]){
  const count=Math.ceil((520*DT+225*DT+12*DT*43)/.75),dt=DT/count;
  for(let i=1;i<=count;i++){
  const p=s.puck,x=p.x,y=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;
- const goal=goalCrossing(x,y,p.x,p.y);
+ collideGoals(p);
+ trackGoalEntry(s.goalEntry,{x,y},p);
+ const crossed=goalCrossing(x,y,p.x,p.y);
+ const goal=crossed!==null&&s.goalEntry[crossed]?crossed:null;
  if(goal!==null){s.score[goal]++;s.lastGoal=goal;s.phase='goal';s.wait=150;s.puck={x:200,y:360,vx:0,vy:0};return;}
  boards(p);
  for(let pass=0;pass<2;pass++){
@@ -70,7 +74,7 @@ export function step(s:State,commands:Command[]){
  const ux=sk.goalie?m.delta/DT:0,uy=sk.goalie?0:m.delta/DT;
  contact(p,sk.x,sk.y,sk.goalie?24:19,ux,uy);
  if(!sk.goalie){const ex=Math.sin(sk.angle),ey=-Math.cos(sk.angle);const along=clamp((p.x-sk.x)*ex+(p.y-sk.y)*ey,17,43);const qx=ex*along,qy=ey*along;contact(p,sk.x+qx,sk.y+qy,8,ux-m.da/DT*qy,uy+m.da/DT*qx);}
- });boards(p);}
+ });collideGoals(p);boards(p);}
  }
  s.players.forEach(p=>p.angle=((p.angle%(2*Math.PI))+2*Math.PI)%(2*Math.PI));
  const speed=Math.hypot(s.puck.vx,s.puck.vy);

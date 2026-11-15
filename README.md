@@ -58,8 +58,7 @@ tick; it is not a transport, authentication layer or network command queue.
 Bot commands can be replaced by a second human's input stream.
 
 The lightweight physics uses substeps bounded by configured maximum relative
-travel, with two solver passes. Posts and nets are visual markings, not separate
-colliders. No persistence, matchmaking, sound assets, or external art is required.
+travel, with two solver passes. Posts and net sides/back are physical colliders. No persistence, matchmaking, sound assets, or external art is required.
 Fonts use Google Fonts with system fallbacks; gameplay works without that request.
 
 ## Checks
@@ -155,3 +154,19 @@ A future backend can upsert by gameId and group/count by browserId, sending the
 versioned records with retries and idempotency. Nothing is transmitted now. A
 browser UUID and client-reported scores are analytics identifiers/data, not trusted
 identity or anti-cheat; a server should validate input and own competitive results.
+
+## Physical goals
+
+Goal geometry in `src/goals.ts` is shared by rendering and physics. U-shaped nets
+leave their front openings clear; sides and backs collide as thick segments, and
+posts as circles. Mesh returns 25% of incoming normal speed and retains 80% of
+tangential speed for damped, angle-dependent deflections. Metal posts return 65%
+of normal speed. All contacts run in the existing small physics substeps and
+again after player contact corrections. Goal backs leave space for the puck to
+travel behind the net.
+
+Scoring requires entry through the front between the posts, followed by the
+whole puck crossing the line. Back/side contact or spawning inside a net cannot
+arm a goal. Faceoffs clear entry tracking; legitimate goals retain the existing
+one-goal, center-reset behavior. Tests cover both ends, fast back/side shots,
+angled energy loss, posts, separating contacts, and front-only scoring.
