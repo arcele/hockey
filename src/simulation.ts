@@ -1,5 +1,5 @@
 import {GOALS,collideGoals,trackGoalEntry} from './goals.js';
-/** Portable simulation: no DOM, wall clock, randomness, rendering, or network I/O. */
+/** Portable simulation: no DOM, wall clock, external randomness, rendering, or network I/O. */
 export const DT=1/120, W=400, H=720, PUCK_RADIUS=6;
 // Tabletop sliding friction: rink units / second²; stops rather than coasting forever.
 export const PUCK_FRICTION=160;
@@ -9,13 +9,13 @@ export type Team=0|1;
 export type Difficulty='novice'|'hard';
 export interface Command {seq:number;tick:number;team:Team;player:number;axis:number;spin:number;target?:number;bump?:boolean;assisted?:boolean}
 export interface Skater {team:Team;slot:number;x:number;y:number;angle:number;min:number;max:number;goalie:boolean}
-export interface State {goalEntry:[boolean,boolean];difficulty:Difficulty;botSelected:number|null;botCommitTicks:number;goaliePuckHistory:number[];bumpCooldown:number;bumpCount:number;tick:number;remaining:number;phase:'ready'|'playing'|'goal'|'finished';wait:number;score:[number,number];lastGoal:Team|null;puck:{x:number;y:number;vx:number;vy:number};players:Skater[]}
+export interface State {bumpRandomState:number;goalEntry:[boolean,boolean];difficulty:Difficulty;botSelected:number|null;botCommitTicks:number;goaliePuckHistory:number[];bumpCooldown:number;bumpCount:number;tick:number;remaining:number;phase:'ready'|'playing'|'goal'|'finished';wait:number;score:[number,number];lastGoal:Team|null;puck:{x:number;y:number;vx:number;vy:number};players:Skater[]}
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
-export function createState(difficulty:Difficulty='hard'):State {
+export function createState(difficulty:Difficulty='hard',bumpSeed=0x9e3779b9):State {
  const players:Skater[]=[];
  const slots=[[48,220,40,350],[352,220,40,350],[200,255,150,350],[120,480,390,680],[280,480,390,680],[200,650,155,245]];
  for(const team of [0,1] as Team[]) slots.forEach(([x,y,min,max],slot)=>players.push({team,slot,x:team?W-x:x,y:team?H-y:y,angle:team?Math.PI:0,min:team&&slot!==5?H-max:min,max:team&&slot!==5?H-min:max,goalie:slot===5}));
- return {goalEntry:[false,false],difficulty,botSelected:null,botCommitTicks:0,goaliePuckHistory:Array(GOALIE_REACTION_TICKS).fill(200),bumpCooldown:0,bumpCount:0,tick:0,remaining:180,phase:'ready',wait:0,score:[0,0],lastGoal:null,puck:{x:200,y:360,vx:0,vy:0},players};
+ return {bumpRandomState:(bumpSeed>>>0)||0x9e3779b9,goalEntry:[false,false],difficulty,botSelected:null,botCommitTicks:0,goaliePuckHistory:Array(GOALIE_REACTION_TICKS).fill(200),bumpCooldown:0,bumpCount:0,tick:0,remaining:180,phase:'ready',wait:0,score:[0,0],lastGoal:null,puck:{x:200,y:360,vx:0,vy:0},players};
 }
 export function serve(s:State){s.goalEntry=[false,false];s.goaliePuckHistory=Array(GOALIE_REACTION_TICKS).fill(200);s.puck={x:200,y:360,vx:55,vy:s.lastGoal===0?140:-140};s.phase='playing';}
 export function goalCrossing(x0:number,y0:number,x1:number,y1:number):Team|null {
@@ -40,9 +40,12 @@ export function step(s:State,commands:Command[]){
  s.goaliePuckHistory.push(s.puck.x);s.goaliePuckHistory.shift();
  s.bumpCooldown=Math.max(0,s.bumpCooldown-1);
  if(commands.some(c=>c.bump) && s.bumpCooldown===0 && Math.hypot(s.puck.vx,s.puck.vy)<45){
-    // Nudge inward, with alternating sideways bias to escape rails and repeated traps.
-    const dx=200-s.puck.x,dy=360-s.puck.y;
-    const angle=(Math.hypot(dx,dy)>10?Math.atan2(dy,dx):-Math.PI/2)+(s.bumpCount%2===0?.4:-.4);
+    // Seeded xorshift32: a fresh full-circle direction per accepted bump.
+    // State carries the seed so network snapshots and replay remain repeatable.
+    let random=s.bumpRandomState;
+    random^=random<<13;random^=random>>>17;random^=random<<5;
+    s.bumpRandomState=random>>>0;
+    const angle=s.bumpRandomState/0x100000000*Math.PI*2;
     s.puck.vx=180*Math.cos(angle);s.puck.vy=180*Math.sin(angle);
     s.bumpCount++;s.bumpCooldown=180;
  }

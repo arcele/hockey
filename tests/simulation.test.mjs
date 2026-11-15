@@ -49,9 +49,9 @@ test('faceoff clears stale goalie tracking and quick shots can beat delayed trac
 });
 
 const bumpInput={seq:0,tick:0,team:0,player:0,axis:0,spin:0,bump:true};
-test('bump nudges a resting puck inward once and respects cooldown',()=>{
+test('bump nudges a resting puck once and respects cooldown',()=>{
  const s=createState();serve(s);s.players=[];s.puck={x:50,y:360,vx:0,vy:0};
- step(s,[bumpInput,bumpInput]);assert.equal(s.bumpCount,1);assert.ok(s.puck.vx>0);assert.ok(s.puck.x>50);assert.equal(s.bumpCooldown,180);
+ step(s,[bumpInput,bumpInput]);assert.equal(s.bumpCount,1);assert.ok(Math.hypot(s.puck.vx,s.puck.vy)>0);assert.ok(s.puck.x!==50||s.puck.y!==360);assert.equal(s.bumpCooldown,180);
  s.puck.vx=0;s.puck.vy=0;step(s,[bumpInput]);assert.equal(s.bumpCount,1);assert.equal(s.puck.vx,0);
  for(let i=0;i<179;i++)step(s,[]);
  step(s,[bumpInput]);assert.equal(s.bumpCount,2);assert.ok(Math.hypot(s.puck.vx,s.puck.vy)>170);
@@ -132,4 +132,24 @@ test('Hard keeps normal opponent speed and concurrent movement',()=>{
   const old=before.find(q=>q.team===1&&q.slot===p.slot);
   assert.ok(Math.abs(p.y-old.y-225*DT)<1e-8);
  }
+});
+
+test('random bumps vary across the full circle and replay from the same seed',()=>{
+ const a=createState('novice',12345),b=createState('novice',12345),other=createState('novice',67890);
+ for(const s of [a,b,other]){serve(s);s.players=[];}
+ const quadrants=new Set();
+ for(let i=0;i<20;i++){
+  for(const s of [a,b,other]){s.puck={x:200,y:360,vx:0,vy:0};s.bumpCooldown=0;step(s,[bumpInput]);}
+  assert.deepEqual(a,b);quadrants.add(`${Math.sign(a.puck.vx)},${Math.sign(a.puck.vy)}`);
+ }
+ assert.equal(quadrants.size,4);assert.notEqual(a.bumpRandomState,other.bumpRandomState);
+});
+test('repeated randomized bumps free a puck from behind a goal',()=>{
+ const s=createState('novice',12345);serve(s);s.players=[];s.puck={x:200,y:23,vx:0,vy:0};
+ let escaped=false;
+ for(let i=0;i<1800;i++){
+  step(s,s.bumpCooldown===0&&Math.hypot(s.puck.vx,s.puck.vy)<45?[bumpInput]:[]);
+  if(s.puck.x<149||s.puck.x>251||s.puck.y>63){escaped=true;break;}
+ }
+ assert.ok(escaped,'Random bumps should escape the corridor behind the net');
 });

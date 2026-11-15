@@ -41,7 +41,7 @@ The touch pads support simultaneous slide and spin via independent pointers.
 
 - `src/simulation.ts`: serializable state, fixed 120 Hz step, bounded commands,
   circular bodies, capsule sticks, rounded boards, goal crossings, match rules.
-  No browser APIs, wall clocks or random numbers. Identical inputs and initial
+  No browser APIs, wall clocks or external random sources. Identical inputs and initial
   states replay identically in tests. Floating-point cross-platform determinism
   is not guaranteed; future networking should use authoritative snapshots.
 - `src/render.ts`: high-DPI canvas rink, procedural ice, rails and player figures.
@@ -91,8 +91,8 @@ page session; reloading restores the default.
 
 ## Stuck puck / bump
 
-Click or tap **Bump**, or press **B**, to nudge a slow or resting puck back toward
-the middle. Successive bumps alternate a small sideways bias to help escape traps.
+Click or tap **Bump**, or press **B**, to nudge a slow or resting puck in a randomized full-circle direction, so
+repeated nudges can escape traps around the nets.
 Bump is available below 45 rink units/s, during active play, with a 1.5-second
 simulation cooldown; the button shows the cooldown. It does not reset the score,
 clock, or positions. The action is part of the simulation command stream for replay
@@ -170,3 +170,14 @@ whole puck crossing the line. Back/side contact or spawning inside a net cannot
 arm a goal. Faceoffs clear entry tracking; legitimate goals retain the existing
 one-goal, center-reset behavior. Tests cover both ends, fast back/side shots,
 angled energy loss, posts, separating contacts, and front-only scoring.
+
+New Match (and Play Again after full time) opens a confirmation dialog. Opening
+it pauses play and clears held inputs. Cancel or Escape restores the previous
+pause state without creating a history entry or abandoning the match. Only
+confirmation ends the current game and starts a new one. Keyboard gameplay
+shortcuts are suspended while the dialog is open.
+
+Bump directions use a seeded PRNG stored in simulation state. The client seeds each
+new match with Web Crypto; every accepted bump advances that seed. Identical
+initial state and inputs therefore reproduce the same randomized directions.
+Rejected bumps do not advance the seed. Bump strength and cooldown are unchanged.
