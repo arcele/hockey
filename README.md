@@ -28,7 +28,8 @@ center, and right wing lanes; the lower half has left/right defense, with the go
 at the bottom. Move the mouse vertically to slide and horizontally to swing, with
 no click required. Crossing a lane selects its player and resets the swing; leaving
 the rink stops mouse input. On touchscreens, drag on the rink to select and move a
-player along its rail. Arrow keys / touch slide buttons also work. A / D or the two touch spin buttons rotate the stick in either
+player along its rail. Up / Down arrow keys or the touch slide buttons move the player. Left / Right
+arrow keys or the two touch spin buttons rotate the stick in either
 direction. The goalie slides horizontally and has no stick. Space or Pause
 pauses; New Match resets the score and clock. Losing focus pauses play.
 
